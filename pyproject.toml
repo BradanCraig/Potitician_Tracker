@@ -7,7 +7,13 @@ authors = [
     { name = "Bradan Craig", email = "bradancraig2004@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pandas>=3.1.2",
+    "playwright>=1.66.1",
+    "scipy>=1.18.1",
+    "tqdm>=4.70.2",
+    "yfinance>=1.9.0",
+]
 
 [project.scripts]
 potitician-tracker = "potitician_tracker:main"
