@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from potitician_tracker.scraper.data_collector import TickerScraper
-from potitician_tracker.scraper.ticker_extractor import TickerExtractor
+from politician_tracker.scraper.data_collector import TickerScraper
+from politician_tracker.scraper.ticker_extractor import TickerExtractor
 
 
 def main():
