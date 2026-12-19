@@ -1,12 +1,8 @@
-import pandas as pd
 import re
-import yfinance as yf
-from tqdm import tqdm
-from typing import TYPE_CHECKING
 from pathlib import Path
 
-if TYPE_CHECKING:
-    from data_collector import TickerScraper
+import pandas as pd
+import yfinance as yf
 
 
 class TickerExtractor:

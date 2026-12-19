@@ -6,6 +6,8 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 from scipy.stats import norm
 
+from politician_tracker.db.database_manager import DatabaseManager
+
 VALID_REPORT_TYPES = [
     "Periodic Transaction Report",
     "Annual Report",
@@ -25,9 +27,7 @@ class TickerScraper:
         check_point: Path | None = None,
     ):
         self.url = url
-        self.data_frame = (
-            pd.read_csv(check_point) if check_point else self.build_dataframe()
-        )
+        self.data_frame = pd.read_csv(check_point) if check_point else self.build_dataframe()
         self.final_path = Path(final_path)
 
         self.current_page = 1
@@ -45,6 +45,8 @@ class TickerScraper:
         self.page = self.context.new_page()
         self.page.goto(self.url, wait_until="domcontentloaded")
 
+        self.db_man = DatabaseManager()
+
     def sleep(self):
         delay = abs(int(norm.rvs(loc=self.sleep_interval, scale=4, size=1)[0]))
         time.sleep(delay)
@@ -54,16 +56,16 @@ class TickerScraper:
 
     def add_trade(self, trade, politician_name: str):
         columns = trade.locator("td")
-        
+
         date = columns.nth(1).inner_text().strip()
         ticker = columns.nth(3).inner_text().strip()
         amount = columns.nth(7).inner_text().strip()
         ttype = columns.nth(6).inner_text().strip()
-        
+
         # Skip trades without a ticker
         if ticker == "--" or ticker == "":
             return
-        
+
         print(f"{politician_name} {ttype} {ticker} for {amount} on {date}")
         self.data_frame.loc[len(self.data_frame)] = [
             date,
@@ -73,10 +75,14 @@ class TickerScraper:
             ttype,
         ]
 
+        self.db_man.add_trade_to_db(
+            politician_name=politician_name, date=date, ticker=ticker, amount=amount, type=ttype
+        )
+
     def add_trade_from_report(self, politician_name: str, table=None):
         # Get each trade from the report
         self.sleep()
-        
+
         if table is None:
             table = self.page.locator("tbody")
 
@@ -133,12 +139,11 @@ class TickerScraper:
                 last_name = cols.nth(1).inner_text().strip()
                 name = f"{first_name} {last_name}"
 
-
                 link_element = cols.nth(3).locator("a")
                 report_type = link_element.text_content()
-                
+
                 # Check if the type of report will actually contain stock trade information
-                if any(valid_type in report_type for valid_type  in VALID_REPORT_TYPES):
+                if any(valid_type in report_type for valid_type in VALID_REPORT_TYPES):
                     print(f"Clicking report for {name}")
                     # Click the report and wait for its new tab
                     try:
@@ -146,30 +151,24 @@ class TickerScraper:
                             link_element.evaluate("(element) => element.click()")
 
                         report_page = new_page_info.value
-                       
+
                         # Wait for report content to load
                         report_page.wait_for_load_state("domcontentloaded")
-                        
+
                         # Temporarily switch to the report page
                         original_page = self.page
                         self.page = report_page
                         if "Periodic Transaction Report" in report_type:
                             self.add_trade_from_report(politician_name=name)
                         else:
-                            transaction_section = self.page.locator(
-                                "section.card.mb-2"
-                            ).filter(has_text="Part 4b. Transactions")
-                            
-                            transaction_table = transaction_section.locator(
-                                "div.table-responsive table tbody"
+                            transaction_section = self.page.locator("section.card.mb-2").filter(
+                                has_text="Part 4b. Transactions"
                             )
 
-                            self.add_trade_from_report(
-                                politician_name=name,
-                                table=transaction_table
-                            )
-                        
-                        
+                            transaction_table = transaction_section.locator("div.table-responsive table tbody")
+
+                            self.add_trade_from_report(politician_name=name, table=transaction_table)
+
                         # Close report and return to original page
                         report_page.close()
                         self.page = original_page

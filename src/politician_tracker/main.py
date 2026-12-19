@@ -1,8 +1,7 @@
-import time
 from pathlib import Path
 
-from scraper.data_collector import TickerScraper
-from scraper.ticker_extractor import TickerExtractor
+from potitician_tracker.scraper.data_collector import TickerScraper
+from potitician_tracker.scraper.ticker_extractor import TickerExtractor
 
 
 def main():
