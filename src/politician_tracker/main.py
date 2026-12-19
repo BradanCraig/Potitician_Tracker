@@ -8,7 +8,7 @@ def main():
     ticker_scraper = TickerScraper(
         url="https://efdsearch.senate.gov",
         check_point=Path("data/trades_checkpoint.csv"),
-        start_page=3,
+        start_page=0,
         sleep_interval=7,
         final_path=Path("data/scraped_trades_final.csv"),
         headless=False,

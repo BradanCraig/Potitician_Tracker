@@ -1,7 +1,4 @@
-from .ticker_scraper import TickerScraper
-from .trade_scraper import TradeScraper
+from .data_collector import TickerScraper
+from .ticker_extractor import TickerExtractor
 
-__all__ = [
-    "TickerScraper",
-    "TradeScraper",
-]
+__all__ = ["TickerExtractor", "TickerScraper"]

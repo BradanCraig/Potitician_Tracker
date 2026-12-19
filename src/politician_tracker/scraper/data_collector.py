@@ -27,7 +27,7 @@ class TickerScraper:
         check_point: Path | None = None,
     ):
         self.url = url
-        self.data_frame = pd.read_csv(check_point) if check_point else self.build_dataframe()
+        self.data_frame = pd.read_csv(check_point) if check_point and check_point.exists() else self.build_dataframe()
         self.final_path = Path(final_path)
 
         self.current_page = 1
