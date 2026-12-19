@@ -54,16 +54,17 @@ class TickerScraper:
 
     def add_trade(self, trade, politician_name: str):
         columns = trade.locator("td")
-
+        
         date = columns.nth(1).inner_text().strip()
         ticker = columns.nth(3).inner_text().strip()
         amount = columns.nth(7).inner_text().strip()
         ttype = columns.nth(6).inner_text().strip()
-
+        
         # Skip trades without a ticker
         if ticker == "--" or ticker == "":
             return
-
+        
+        print(f"{politician_name} {ttype} {ticker} for {amount} on {date}")
         self.data_frame.loc[len(self.data_frame)] = [
             date,
             politician_name,
@@ -72,11 +73,14 @@ class TickerScraper:
             ttype,
         ]
 
-    def add_trade_from_report(self, politician_name: str):
+    def add_trade_from_report(self, politician_name: str, table=None):
         # Get each trade from the report
         self.sleep()
-        self.page.locator("tbody tr").evaluate_all("(rows) => rows.length")
-        sub_rows = self.page.locator("tbody tr")
+        
+        if table is None:
+            table = self.page.locator("tbody")
+
+        sub_rows = table.locator("tr")
 
         for i in range(sub_rows.count()):
             self.add_trade(sub_rows.nth(i), politician_name)
@@ -127,41 +131,45 @@ class TickerScraper:
 
                 first_name = cols.nth(0).inner_text().strip()
                 last_name = cols.nth(1).inner_text().strip()
-
                 name = f"{first_name} {last_name}"
 
-                print(f"Clicking report for {name}")
 
                 link_element = cols.nth(3).locator("a")
                 report_type = link_element.text_content()
-
+                
                 # Check if the type of report will actually contain stock trade information
-                if report_type in VALID_REPORT_TYPES:
+                if any(valid_type in report_type for valid_type  in VALID_REPORT_TYPES):
+                    print(f"Clicking report for {name}")
                     # Click the report and wait for its new tab
                     try:
                         with self.context.expect_page(timeout=15000) as new_page_info:
                             link_element.evaluate("(element) => element.click()")
 
                         report_page = new_page_info.value
-
+                       
                         # Wait for report content to load
                         report_page.wait_for_load_state("domcontentloaded")
-
+                        
                         # Temporarily switch to the report page
                         original_page = self.page
                         self.page = report_page
-                        if report_type == "Periodic Transaction Report":
+                        if "Periodic Transaction Report" in report_type:
                             self.add_trade_from_report(politician_name=name)
                         else:
-                            if "Amendment" in report_type:
-                                # The amendments are only ever images
-                                pass
-                            else:
-                                assets_section = self.page.locator(
-                                    "section.card.mb-2"
-                                ).filter(has_text="Assets | Transactions")
-                                assets_section
+                            transaction_section = self.page.locator(
+                                "section.card.mb-2"
+                            ).filter(has_text="Part 4b. Transactions")
+                            
+                            transaction_table = transaction_section.locator(
+                                "div.table-responsive table tbody"
+                            )
 
+                            self.add_trade_from_report(
+                                politician_name=name,
+                                table=transaction_table
+                            )
+                        
+                        
                         # Close report and return to original page
                         report_page.close()
                         self.page = original_page
