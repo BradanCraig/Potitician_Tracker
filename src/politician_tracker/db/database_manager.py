@@ -95,7 +95,7 @@ class DatabaseManager:
                 ),
             )
         self.connection.commit()
-        print("Trade successfully added to Database")
+        # print("Trade successfully addeds to Database")
 
     def add_dataframe_into_db(self, df: pd.DataFrame) -> None:
         for _, row in df.iterrows():

@@ -29,7 +29,6 @@ class TickerScraper:
         self.url = url
         self.data_frame = pd.read_csv(check_point) if check_point and check_point.exists() else self.build_dataframe()
         self.final_path = Path(final_path)
-
         self.current_page = 1
         self.page_num = start_page
         self.sleep_interval = sleep_interval
@@ -54,13 +53,19 @@ class TickerScraper:
     def build_dataframe(self):
         return pd.DataFrame(columns=["date", "name", "ticker", "amount", "type"])
 
-    def add_trade(self, trade, politician_name: str):
+    def add_trade(self, trade, politician_name: str, *, anual_report: bool):
         columns = trade.locator("td")
 
-        date = columns.nth(1).inner_text().strip()
-        ticker = columns.nth(3).inner_text().strip()
-        amount = columns.nth(7).inner_text().strip()
-        ttype = columns.nth(6).inner_text().strip()
+        if anual_report:
+            date = columns.nth(6).inner_text().strip()
+            ticker = columns.nth(3).inner_text().strip()
+            amount = columns.nth(7).inner_text().strip()
+            ttype = columns.nth(5).inner_text().strip()
+        else:
+            date = columns.nth(1).inner_text().strip()
+            ticker = columns.nth(3).inner_text().strip()
+            amount = columns.nth(7).inner_text().strip()
+            ttype = columns.nth(6).inner_text().strip()
 
         # Skip trades without a ticker
         if ticker == "--" or ticker == "":
@@ -79,7 +84,7 @@ class TickerScraper:
             politician_name=politician_name, date=date, ticker=ticker, amount=amount, type=ttype
         )
 
-    def add_trade_from_report(self, politician_name: str, table=None):
+    def add_trade_from_report(self, politician_name: str, table=None, *, anual_report: bool):
         # Get each trade from the report
         self.sleep()
 
@@ -89,7 +94,7 @@ class TickerScraper:
         sub_rows = table.locator("tr")
 
         for i in range(sub_rows.count()):
-            self.add_trade(sub_rows.nth(i), politician_name)
+            self.add_trade(sub_rows.nth(i), politician_name, anual_report=anual_report)
 
     def next_page(self) -> bool:
         try:
@@ -159,7 +164,7 @@ class TickerScraper:
                         original_page = self.page
                         self.page = report_page
                         if "Periodic Transaction Report" in report_type:
-                            self.add_trade_from_report(politician_name=name)
+                            self.add_trade_from_report(politician_name=name, anual_report=False)
                         else:
                             transaction_section = self.page.locator("section.card.mb-2").filter(
                                 has_text="Part 4b. Transactions"
@@ -167,7 +172,7 @@ class TickerScraper:
 
                             transaction_table = transaction_section.locator("div.table-responsive table tbody")
 
-                            self.add_trade_from_report(politician_name=name, table=transaction_table)
+                            self.add_trade_from_report(politician_name=name, table=transaction_table, anual_report=True)
 
                         # Close report and return to original page
                         report_page.close()
